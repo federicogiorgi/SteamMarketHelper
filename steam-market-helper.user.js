@@ -757,14 +757,17 @@
 
     for (const item of items) {
         const n = seen.get(item.market_hash_name) || 0;
+        const amount = item.amount || 1;
 
         // Keep the first copy regardless of marketability.
         // Only sell subsequent copies if they are marketable.
-        if (n >= 1 && item.marketable) {
-            out.push(item);
+        // For stacked items, keep one and sell the rest.
+        const sellable = n >= 1 ? amount : amount - 1;
+        if (sellable > 0 && item.marketable) {
+            out.push({ ...item, amount: sellable });
         }
 
-        seen.set(item.market_hash_name, n + 1);
+        seen.set(item.market_hash_name, n + amount);
     }
 
     return out;
@@ -1587,10 +1590,11 @@
 
                 try {
                     await sellItem(item, sellerPrice);
-                    listed++;
-                    expected += sellerPrice;
+                    const qty = item.amount || 1;
+                    listed += qty;
+                    expected += sellerPrice * qty;
                     UI.log(
-                        `Listed ${item.name} at ${formatCents(buyerPrice)} (you get ${formatCents(sellerPrice)})`,
+                        `Listed ${qty > 1 ? qty + 'x ' : ''}${item.name} at ${formatCents(buyerPrice)} (you get ${formatCents(sellerPrice)})`,
                         'ok'
                     );
                 } catch (e) {
